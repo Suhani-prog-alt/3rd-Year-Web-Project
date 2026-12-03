@@ -36,6 +36,8 @@ Open the URL printed by Vite (normally http://localhost:5173).
 ```bash
 npm run build
 npm run preview
+mvn -f backend/pom.xml spring-boot:run                                  
+            
 ```
 
 ## Features in this frontend demo
