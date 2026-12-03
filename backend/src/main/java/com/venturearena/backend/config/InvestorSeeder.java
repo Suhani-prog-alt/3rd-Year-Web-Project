@@ -17,34 +17,34 @@ public class InvestorSeeder {
             if (investorPersonaRepository.count() == 0) {
                 investorPersonaRepository.saveAll(List.of(
                         new InvestorPersona(
-                                "Aarav Mehta",
-                                "SaaS & Enterprise AI",
-                                "Analytical, unit-economics focused, scrutinizes churn and ARR growth",
-                                "Net dollar retention, gross margin, CAC payback period, enterprise defensibility"
+                                "Ava Sterling",
+                                "Consumer & brand builder",
+                                "Direct, energetic, customer-obsessed operator backing memorable consumer brands",
+                                "Brand differentiation, repeat purchase rate, distribution channels, customer love"
                         ),
                         new InvestorPersona(
-                                "Priya Nair",
-                                "FinTech & Marketplaces",
-                                "Pragmatic, compliance-aware, focused on liquidity and take-rate dynamics",
-                                "Take rate, regulatory moat, unit contribution margin, fraud/risk controls"
+                                "Marcus Chen",
+                                "Technology & SaaS investor",
+                                "Analytical, precise, product-led investor focused on scalable software and retention",
+                                "Technical moat, net dollar retention, recurring revenue, scalability"
                         ),
                         new InvestorPersona(
-                                "Vikram Singhania",
-                                "DeepTech & Industrial",
-                                "Direct, IP-focused, evaluates engineering complexity and capital efficiency",
-                                "Patent/IP moat, R&D milestones, manufacturing scalability, gross margin roadmap"
+                                "Priya Mehta",
+                                "Impact & emerging markets",
+                                "Thoughtful, mission-driven, collaborative investor focused on inclusive growth",
+                                "Accessibility, measurable impact, emerging-market distribution, unit economics"
                         ),
                         new InvestorPersona(
-                                "Ananya Kapoor",
-                                "D2C & Consumer Brands",
-                                "Brand-savvy, customer-obsessed, focuses on repeat purchase and distribution",
-                                "Repeat order rate, LTV/CAC ratio, channel mix, brand differentiation"
+                                "Daniel Brooks",
+                                "Finance & growth strategist",
+                                "Challenging, data-driven, pragmatic strategist focused on capital efficiency",
+                                "Contribution margin, LTV/CAC ratio, payback period, path to profitability"
                         ),
                         new InvestorPersona(
-                                "Rohan Deshmukh",
-                                "Growth & Impact Ventures",
-                                "Strategic, long-term thinker, prioritizes market timing and founder grit",
-                                "TAM expansion, founder-market fit, execution velocity, capital allocation"
+                                "Sofia Laurent",
+                                "Global expansion investor",
+                                "Big-picture, strategic, ambitious operator backing international scale",
+                                "Go-to-market partnerships, cross-border scalability, TAM expansion, leadership grit"
                         )
                 ));
             }

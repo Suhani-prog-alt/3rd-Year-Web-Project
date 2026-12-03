@@ -5,7 +5,7 @@
 - **Spring Boot**: 3.4.5
 - **Database**: Persistent H2 in PostgreSQL mode (`backend/data/venturearena.mv.db`) + PostgreSQL profile (`--spring.profiles.active=postgres`)
 - **PDF Processing**: Apache PDFBox 3.0.4
-- **Real-time**: Spring WebSocket + STOMP (`/ws` with SockJS, `/ws-native` raw WebSocket)
+- **Real-time**: Raw WebSocket at `/ws` (matches frontend `VITE_WS_URL=ws://localhost:8080/ws`) + STOMP at `/ws-stomp` (SockJS) and `/ws-native`
 
 ### Run Commands (from repository root)
 ```bash
@@ -32,7 +32,8 @@ mvn -f backend/pom.xml spring-boot:run
   - `GET /api/pitches` — List all pitches (`200 OK`)
   - `GET /api/pitches/{id}` — Retrieve pitch details (`200 OK`)
   - `PUT /api/pitches/{id}` — Update startup/pitch details (`200 OK`)
-  - `POST /api/pitches/{id}/upload` — `multipart/form-data` with field `file` (`.pdf`, max 10MB) (`200 OK`)
+  - `POST /api/pitches/upload` — `multipart/form-data` with field `file` (`.pdf`, max 15MB) and optional `pitchId` (`200 OK`)
+  - `POST /api/pitches/{id}/upload` — `multipart/form-data` with field `file` (`.pdf`, max 15MB) (`200 OK`)
 - **Negotiation**
   - `POST /api/pitches/{id}/start` — Start negotiation (`200 OK`)
   - `GET /api/pitches/{id}/session` — Current negotiation session + Q&A turns (`200 OK`)

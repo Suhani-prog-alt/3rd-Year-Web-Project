@@ -53,6 +53,14 @@ public class PitchController {
         return ResponseEntity.ok(pitchService.updatePitch(id, request));
     }
 
+    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RequireRole({UserRole.FOUNDER, UserRole.HOST})
+    public ResponseEntity<PitchExtractionResponse> uploadPitchPdfWithoutId(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "pitchId", required = false) Long pitchId) {
+        return ResponseEntity.ok(pitchExtractionService.extractAndStorePdf(pitchId, file));
+    }
+
     @PostMapping(value = "/{id}/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RequireRole({UserRole.FOUNDER, UserRole.HOST})
     public ResponseEntity<PitchExtractionResponse> uploadPitchPdf(

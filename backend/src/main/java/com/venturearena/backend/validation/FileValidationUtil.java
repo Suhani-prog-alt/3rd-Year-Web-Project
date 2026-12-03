@@ -7,7 +7,7 @@ import java.util.Locale;
 
 public final class FileValidationUtil {
 
-    private static final long MAX_PDF_BYTES = 10L * 1024L * 1024L;
+    private static final long MAX_PDF_BYTES = 15L * 1024L * 1024L;
 
     private FileValidationUtil() {
     }
@@ -17,7 +17,7 @@ public final class FileValidationUtil {
             throw new BusinessValidationException("Uploaded PDF file is empty or missing");
         }
         if (file.getSize() > MAX_PDF_BYTES) {
-            throw new BusinessValidationException("PDF file size must not exceed 10 MB");
+            throw new BusinessValidationException("PDF file size must not exceed 15 MB");
         }
         String originalFilename = file.getOriginalFilename();
         String contentType = file.getContentType();

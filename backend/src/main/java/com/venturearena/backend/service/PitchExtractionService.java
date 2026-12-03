@@ -22,10 +22,15 @@ import java.util.Map;
 public class PitchExtractionService {
 
     private final PitchRepository pitchRepository;
+    private final com.venturearena.backend.repository.StartupRepository startupRepository;
     private final AiEngineClient aiEngineClient;
 
-    public PitchExtractionService(PitchRepository pitchRepository, AiEngineClient aiEngineClient) {
+    public PitchExtractionService(
+            PitchRepository pitchRepository,
+            com.venturearena.backend.repository.StartupRepository startupRepository,
+            AiEngineClient aiEngineClient) {
         this.pitchRepository = pitchRepository;
+        this.startupRepository = startupRepository;
         this.aiEngineClient = aiEngineClient;
     }
 
@@ -33,8 +38,23 @@ public class PitchExtractionService {
     public PitchExtractionResponse extractAndStorePdf(Long pitchId, MultipartFile file) {
         FileValidationUtil.validatePdfUpload(file);
 
-        Pitch pitch = pitchRepository.findByIdWithStartup(pitchId)
-                .orElseThrow(() -> new ResourceNotFoundException("Pitch not found with id: " + pitchId));
+        Pitch pitch;
+        if (pitchId != null) {
+            pitch = pitchRepository.findByIdWithStartup(pitchId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Pitch not found with id: " + pitchId));
+        } else {
+            com.venturearena.backend.entity.Startup startup = new com.venturearena.backend.entity.Startup();
+            String baseName = file.getOriginalFilename() != null
+                    ? file.getOriginalFilename().replaceFirst("(?i)\\.pdf$", "").trim()
+                    : "";
+            startup.setStartupName(baseName.isBlank() ? "Uploaded Startup" : baseName);
+            startup = startupRepository.save(startup);
+
+            pitch = new Pitch();
+            pitch.setStartup(startup);
+            pitch.setStatus(PitchState.CREATED);
+            pitch = pitchRepository.save(pitch);
+        }
 
         if (pitch.getStatus() == PitchState.DEAL_ACCEPTED || pitch.getStatus() == PitchState.COMPLETED) {
             throw new InvalidStateTransitionException("Cannot upload a new pitch deck after deal closure");

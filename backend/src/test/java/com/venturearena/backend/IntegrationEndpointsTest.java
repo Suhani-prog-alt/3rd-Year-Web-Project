@@ -2,19 +2,29 @@ package com.venturearena.backend;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.io.ByteArrayOutputStream;
+
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -218,5 +228,31 @@ class IntegrationEndpointsTest {
                 .andExpect(jsonPath("$.overallScore").value(8.10))
                 .andReturn();
         assertFalse(scorecardRes.getResponse().getContentAsString().contains("CONFIDENTIAL_AI_MEMO"));
+    }
+
+    @Test
+    @DisplayName("Frontend /api/pitches/upload without pitchId auto-creates a draft pitch and extracts PDF text")
+    void shouldSupportFrontendUploadWithoutPitchId() throws Exception {
+        byte[] pdfBytes;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                cs.newLineAtOffset(50, 700);
+                cs.showText("Problem: Preventive screening is fragmented");
+                cs.endText();
+            }
+            doc.save(out);
+            pdfBytes = out.toByteArray();
+        }
+
+        MockMultipartFile file = new MockMultipartFile("file", "northstar-deck.pdf", "application/pdf", pdfBytes);
+        mockMvc.perform(multipart("/api/pitches/upload").file(file))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pitchId").isNumber())
+                .andExpect(jsonPath("$.extractedText", containsString("Preventive screening")))
+                .andExpect(jsonPath("$.status").value("PITCH_UPLOADED"));
     }
 }
