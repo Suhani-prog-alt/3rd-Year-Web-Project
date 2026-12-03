@@ -49,6 +49,17 @@ public class OfferService {
         this.dtoMapper = dtoMapper;
     }
 
+    @Transactional(readOnly = true)
+    public List<OfferResponse> getOffersForPitch(Long pitchId) {
+        if (!pitchRepository.existsById(pitchId)) {
+            throw new ResourceNotFoundException("Pitch not found with id: " + pitchId);
+        }
+        return offerRepository.findByPitchIdOrderByCreatedAtAsc(pitchId).stream()
+                .map(offer -> dtoMapper.toOfferResponse(
+                        offer, offerHistoryRepository.findByOfferIdOrderByCreatedAtAsc(offer.getId())))
+                .toList();
+    }
+
     @Transactional
     public OfferResponse createOffer(Long pitchId, CreateOfferRequest request) {
         Pitch pitch = pitchRepository.findByIdWithStartup(pitchId)

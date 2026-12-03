@@ -25,6 +25,7 @@ mvn -f backend/pom.xml spring-boot:run
 ### REST Endpoints
 - **Pitch Management**
   - `POST /api/pitches` — Create startup + pitch (`201 Created`)
+  - `GET /api/pitches` — List all pitches (`200 OK`)
   - `GET /api/pitches/{id}` — Retrieve pitch details (`200 OK`)
   - `PUT /api/pitches/{id}` — Update startup/pitch details (`200 OK`)
   - `POST /api/pitches/{id}/upload` — `multipart/form-data` with field `file` (`.pdf`, max 10MB) (`200 OK`)
@@ -36,10 +37,15 @@ mvn -f backend/pom.xml spring-boot:run
   - `POST /api/pitches/{id}/advance` — Host advance turn/reopen (`200 OK`)
   - `POST /api/pitches/{id}/complete` — Host close session (`200 OK`)
 - **Offers**
+  - `GET /api/pitches/{id}/offers` — List offers for pitch (`200 OK`)
   - `POST /api/pitches/{id}/offers` — Create investment offer (`201 Created`)
   - `POST /api/offers/{id}/counter` — Submit counteroffer (`201 Created`)
   - `POST /api/offers/{id}/accept` — Accept offer (`200 OK`)
   - `POST /api/offers/{id}/reject` — Reject offer (`200 OK`)
+
+### Database Setup
+- **Default Persistent H2 (PostgreSQL mode)**: Automatically creates and persists at `backend/data/venturearena.mv.db` (H2 console at `http://localhost:8080/h2-console`, JDBC URL `jdbc:h2:file:./data/venturearena;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_ON_EXIT=TRUE`, username `sa`, empty password).
+- **PostgreSQL Production Profile**: Run with `--spring.profiles.active=postgres` and initialize using `backend/database/schema-postgresql.sql` and `backend/database/seed-investors.sql` (Hibernate `ddl-auto=update` also creates tables automatically).
 - **Audience**
   - `POST /api/pitches/{id}/audience-votes` — Submit/update vote (`INVEST`, `PASS`, `MAYBE`) (`200 OK`)
   - `POST /api/pitches/{id}/feedback` — Submit audience feedback (`201 Created`)

@@ -180,16 +180,17 @@ public class NegotiationService {
         sessionRepository.save(session);
 
         NegotiationTurnResponse response = dtoMapper.toNegotiationTurnResponse(savedTurn);
+        Map<String, Object> eventPayload = new java.util.LinkedHashMap<>();
+        eventPayload.put("turn", response);
+        eventPayload.put("nextInvestorId", session.getCurrentInvestor() != null ? session.getCurrentInvestor().getId() : null);
+        eventPayload.put("nextInvestorName", session.getCurrentInvestor() != null ? session.getCurrentInvestor().getName() : null);
+        eventPayload.put("currentRound", session.getCurrentRound());
+
         webSocketService.publishPitchEvent(
                 pitchId,
                 ArenaEventType.FOUNDER_RESPONSE_RECEIVED,
                 "Founder responded to turn #" + savedTurn.getTurnNumber(),
-                Map.of(
-                        "turn", response,
-                        "nextInvestorId", session.getCurrentInvestor() != null ? session.getCurrentInvestor().getId() : null,
-                        "nextInvestorName", session.getCurrentInvestor() != null ? session.getCurrentInvestor().getName() : null,
-                        "currentRound", session.getCurrentRound()
-                )
+                eventPayload
         );
         return response;
     }
