@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${appName}">Fullstack Exam App</title>
+</head>
+<body>
+    <h1 th:text="${appName}">Fullstack Exam App</h1>
+    <p>Status: <span th:text="${status}">Ready</span></p>
+    <p>Health endpoint: <a href="/api/health">/api/health</a></p>
+</body>
+</html>
