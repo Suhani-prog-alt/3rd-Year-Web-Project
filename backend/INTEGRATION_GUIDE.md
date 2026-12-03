@@ -83,9 +83,15 @@ mvn -f backend/pom.xml spring-boot:run
 5. **Optional outbound call from Backend -> AI Service**:
    - Set env `AI_ENGINE_BASE_URL=http://localhost:8000` so `RoutingAiEngineClient` automatically invokes `POST /extract`, `POST /generate-question`, and `POST /assess` on your AI service (with automatic safe fallback if unavailable).
 
-### Option B: In-process Java Spring Bean
-- Implement `com.venturearena.backend.service.AiEngineClient` as a `@Primary` `@Service` bean.
-- Set `AI_API_KEY` via environment variable (`app.ai.api-key=${AI_API_KEY:}`). Never commit keys.
+### Option B: Azure OpenAI Integration (Member 3)
+Set environment variables before starting `backend`:
+- `AZURE_AI_ENDPOINT` — Azure OpenAI v1 base URL
+- `AZURE_AI_KEY` — Azure deployment API key (never commit keys)
+- `AZURE_AI_DEPLOYMENT` — deployment name (defaults to `gpt-4.1-mini`)
+
+`RoutingAiEngineClient` automatically uses `AzurePitchAiService` when `AZURE_AI_ENDPOINT` and `AZURE_AI_KEY` are configured.
+- Authenticated Host/AI assessment trigger: `POST /api/ai/pitches/{id}/assess` (`X-User-Role: HOST | AI_ENGINE`)
+- Member 3 compatibility routes also active on `/api/member3/pdf/extract`, `/api/member3/personas`, `/api/member3/pitches/analyze`, `/api/member3/pitches/{pitchId}/investors/{personaId}/question`.
 
 ### Database Setup
 - **Default Persistent H2 (PostgreSQL mode)**: Automatically creates and persists at `backend/data/venturearena.mv.db` (H2 console at `http://localhost:8080/h2-console`, JDBC URL `jdbc:h2:file:D:/My_Documents/Projects/3rd-Year-Web-Project/backend/data/venturearena;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_ON_EXIT=TRUE`, username `sa`, empty password).

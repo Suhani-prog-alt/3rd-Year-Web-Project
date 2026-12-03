@@ -20,6 +20,7 @@ public class IntegrationController {
     private final NegotiationService negotiationService;
     private final FinancialCalculationService financialCalculationService;
     private final AiEngineClient aiEngineClient;
+    private final com.venturearena.backend.service.RoutingAiEngineClient routingAiEngineClient;
 
     @Value("${app.security.demo-mode:true}")
     private boolean demoMode;
@@ -27,10 +28,12 @@ public class IntegrationController {
     public IntegrationController(
             NegotiationService negotiationService,
             FinancialCalculationService financialCalculationService,
-            AiEngineClient aiEngineClient) {
+            AiEngineClient aiEngineClient,
+            com.venturearena.backend.service.RoutingAiEngineClient routingAiEngineClient) {
         this.negotiationService = negotiationService;
         this.financialCalculationService = financialCalculationService;
         this.aiEngineClient = aiEngineClient;
+        this.routingAiEngineClient = routingAiEngineClient;
     }
 
     @GetMapping("/health")
@@ -41,7 +44,7 @@ public class IntegrationController {
                 "pitch-arena-backend",
                 demoMode,
                 aiConnected,
-                aiConnected ? "EXTERNAL_HTTP_AI" : "MOCK_FALLBACK"
+                routingAiEngineClient.getActiveMode()
         ));
     }
 

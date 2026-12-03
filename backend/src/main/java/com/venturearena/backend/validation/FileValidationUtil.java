@@ -34,4 +34,12 @@ public final class FileValidationUtil {
             throw new BusinessValidationException("Invalid file content type: expected application/pdf");
         }
     }
+
+    public static void validatePdfMagicBytes(byte[] bytes) {
+        if (bytes == null || bytes.length < 5
+                || bytes[0] != '%' || bytes[1] != 'P' || bytes[2] != 'D'
+                || bytes[3] != 'F' || bytes[4] != '-') {
+            throw new BusinessValidationException("Uploaded file is not a valid PDF document");
+        }
+    }
 }

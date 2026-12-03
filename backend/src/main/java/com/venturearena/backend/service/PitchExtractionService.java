@@ -60,10 +60,21 @@ public class PitchExtractionService {
             throw new InvalidStateTransitionException("Cannot upload a new pitch deck after deal closure");
         }
 
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException ex) {
+            throw new BusinessValidationException("Unable to read uploaded PDF file: " + ex.getMessage());
+        }
+        FileValidationUtil.validatePdfMagicBytes(bytes);
+
         String extractedText;
         int pageCount;
-        try (PDDocument document = Loader.loadPDF(file.getBytes())) {
+        try (PDDocument document = Loader.loadPDF(bytes)) {
             pageCount = document.getNumberOfPages();
+            if (pageCount > 25) {
+                throw new BusinessValidationException("PDF must have at most 25 pages");
+            }
             PDFTextStripper stripper = new PDFTextStripper();
             extractedText = stripper.getText(document).trim();
         } catch (IOException ex) {
@@ -105,5 +116,30 @@ public class PitchExtractionService {
                 aiEngineClient.isLiveAiConnected(),
                 pitch.getStatus()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> extractRawPdfPreview(MultipartFile file) {
+        FileValidationUtil.validatePdfUpload(file);
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException ex) {
+            throw new BusinessValidationException("Unable to read uploaded PDF file: " + ex.getMessage());
+        }
+        FileValidationUtil.validatePdfMagicBytes(bytes);
+        try (PDDocument document = Loader.loadPDF(bytes)) {
+            int pages = document.getNumberOfPages();
+            if (pages > 25) {
+                throw new BusinessValidationException("PDF must have at most 25 pages");
+            }
+            String text = new PDFTextStripper().getText(document).trim();
+            if (text.isBlank()) {
+                throw new BusinessValidationException("Uploaded PDF contains no extractable text");
+            }
+            return Map.of("text", text, "pages", pages);
+        } catch (IOException ex) {
+            throw new BusinessValidationException("Unable to parse uploaded PDF file: " + ex.getMessage());
+        }
     }
 }

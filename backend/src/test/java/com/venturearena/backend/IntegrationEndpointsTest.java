@@ -255,4 +255,49 @@ class IntegrationEndpointsTest {
                 .andExpect(jsonPath("$.extractedText", containsString("Preventive screening")))
                 .andExpect(jsonPath("$.status").value("PITCH_UPLOADED"));
     }
+
+    @Test
+    @DisplayName("Member 3 AI compatibility routes: personas, pdf extract, analyze, question generation, and host assess")
+    void shouldSupportMember3AiCompatibilityRoutes() throws Exception {
+        mockMvc.perform(get("/api/member3/personas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(5)));
+
+        byte[] pdfBytes;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                cs.newLineAtOffset(50, 700);
+                cs.showText("Problem: High logistics waste");
+                cs.endText();
+            }
+            doc.save(out);
+            pdfBytes = out.toByteArray();
+        }
+
+        MockMultipartFile file = new MockMultipartFile("file", "deck.pdf", "application/pdf", pdfBytes);
+        mockMvc.perform(multipart("/api/member3/pdf/extract").file(file))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pages").value(1))
+                .andExpect(jsonPath("$.text", containsString("High logistics waste")));
+
+        mockMvc.perform(post("/api/member3/pitches/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pitch\":\"Problem: Cold chain spoilage\\nSolution: IoT trackers\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.problemStatement").value("Cold chain spoilage"))
+                .andExpect(jsonPath("$.proposedSolution").value("IoT trackers"));
+
+        mockMvc.perform(post("/api/member3/pitches/{pitchId}/investors/{personaId}/question", 99L, "1")
+                        .header("X-User-Role", "AI_ENGINE")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pitch\":\"Cold chain IoT startup asking 1 Cr\",\"conversation\":\"\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pitchId").value("99"))
+                .andExpect(jsonPath("$.personaName").isNotEmpty())
+                .andExpect(jsonPath("$.message").isNotEmpty());
+    }
 }

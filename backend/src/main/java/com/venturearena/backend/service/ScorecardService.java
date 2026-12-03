@@ -31,6 +31,7 @@ public class ScorecardService {
     private final ScorecardRepository scorecardRepository;
     private final AudienceService audienceService;
     private final FinancialCalculationService financialCalculationService;
+    private final AiEngineClient aiEngineClient;
     private final DtoMapper dtoMapper;
 
     public ScorecardService(
@@ -45,6 +46,7 @@ public class ScorecardService {
             ScorecardRepository scorecardRepository,
             AudienceService audienceService,
             FinancialCalculationService financialCalculationService,
+            AiEngineClient aiEngineClient,
             DtoMapper dtoMapper) {
         this.pitchRepository = pitchRepository;
         this.sessionRepository = sessionRepository;
@@ -57,6 +59,7 @@ public class ScorecardService {
         this.scorecardRepository = scorecardRepository;
         this.audienceService = audienceService;
         this.financialCalculationService = financialCalculationService;
+        this.aiEngineClient = aiEngineClient;
         this.dtoMapper = dtoMapper;
     }
 
@@ -110,6 +113,35 @@ public class ScorecardService {
         return requests.stream()
                 .map(req -> saveAssessment(pitchId, req))
                 .toList();
+    }
+
+    /**
+     * Triggers AI assessment generation (via AzurePitchAiService / external AI) for one or all 5 investors
+     * and persists results through the shared InvestorAssessment model without fabricating scores when AI is offline.
+     */
+    @Transactional
+    public List<InvestorAssessmentResponse> generateAndPersistAiAssessments(Long pitchId, Long investorId) {
+        Pitch pitch = pitchRepository.findByIdWithStartup(pitchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pitch not found with id: " + pitchId));
+        List<NegotiationTurn> turns = turnRepository.findByPitchIdOrderByTurnNumberAsc(pitchId);
+
+        List<InvestorPersona> targets;
+        if (investorId != null) {
+            InvestorPersona single = investorPersonaRepository.findById(investorId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Investor not found with id: " + investorId));
+            targets = List.of(single);
+        } else {
+            targets = investorPersonaRepository.findAll(
+                    org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.ASC, "id"));
+        }
+
+        List<InvestorAssessmentResponse> saved = new java.util.ArrayList<>();
+        for (InvestorPersona persona : targets) {
+            aiEngineClient.generateAssessment(pitch, persona, turns)
+                    .map(req -> saveAssessment(pitchId, req))
+                    .ifPresent(saved::add);
+        }
+        return saved;
     }
 
     @Transactional(readOnly = true)

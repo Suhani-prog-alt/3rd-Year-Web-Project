@@ -54,4 +54,12 @@ public class AiIntegrationController {
     public ResponseEntity<List<AiAssessmentInternalResponse>> getInternalAssessments(@PathVariable Long id) {
         return ResponseEntity.ok(scorecardService.getInternalAssessments(id));
     }
+
+    @PostMapping("/{id}/assess")
+    @RequireRole({UserRole.AI_ENGINE, UserRole.HOST})
+    public ResponseEntity<List<InvestorAssessmentResponse>> triggerAiAssessment(
+            @PathVariable Long id,
+            @RequestParam(value = "investorId", required = false) Long investorId) {
+        return ResponseEntity.ok(scorecardService.generateAndPersistAiAssessments(id, investorId));
+    }
 }
