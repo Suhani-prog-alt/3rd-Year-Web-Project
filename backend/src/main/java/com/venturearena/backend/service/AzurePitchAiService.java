@@ -3,7 +3,9 @@ package com.venturearena.backend.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.venturearena.backend.entity.InvestorPersona;
+import com.venturearena.backend.exception.ApiException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -16,11 +18,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Integrated Azure OpenAI service from Member 3 (Ai-Engineering).
- * Activated when AZURE_AI_ENDPOINT and AZURE_AI_KEY environment variables are configured.
+ * Integrated Azure OpenAI service with bounded retries, interrupt restoration,
+ * and consistent error translation for Member 3 (Ai-Engineering).
  */
 @Service
 public class AzurePitchAiService {
+
+    private static final int MAX_ATTEMPTS = 3;
 
     private final String endpoint;
     private final String key;
@@ -44,7 +48,7 @@ public class AzurePitchAiService {
         return !endpoint.isBlank() && !key.isBlank();
     }
 
-    public JsonNode analyze(String pitch) throws IOException, InterruptedException {
+    public JsonNode analyze(String pitch) {
         return complete(
                 "Extract startupName, problemStatement, proposedSolution, customers, revenue, costs, "
                         + "fundingRequirement and equityPercentage from this pitch. "
@@ -53,8 +57,7 @@ public class AzurePitchAiService {
         );
     }
 
-    public JsonNode assess(InvestorPersona persona, String pitch, String conversation)
-            throws IOException, InterruptedException {
+    public JsonNode assess(InvestorPersona persona, String pitch, String conversation) {
         String instruction = "You are " + persona.getName() + ", an investor in an educational pitch simulation. "
                 + "Specialization: " + persona.getSpecialization() + ". "
                 + "Style: " + persona.getPersonality() + ". "
@@ -66,8 +69,7 @@ public class AzurePitchAiService {
         return complete(instruction, "Pitch:\n" + pitch + "\nConversation:\n" + conversation);
     }
 
-    public String ask(InvestorPersona persona, String pitch, String conversation)
-            throws IOException, InterruptedException {
+    public String ask(InvestorPersona persona, String pitch, String conversation) {
         JsonNode answer = complete(
                 "You are " + persona.getName() + ", an investor in an educational pitch simulation. "
                         + "Specialization: " + persona.getSpecialization() + ". "
@@ -78,35 +80,83 @@ public class AzurePitchAiService {
         return answer.path("message").asText();
     }
 
-    private JsonNode complete(String instruction, String input) throws IOException, InterruptedException {
+    private JsonNode complete(String instruction, String input) {
         if (!isConfigured()) {
-            throw new IllegalStateException("Set AZURE_AI_ENDPOINT and AZURE_AI_KEY");
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Azure AI is not configured");
         }
-        String body = mapper.writeValueAsString(Map.of(
-                "model", deployment,
-                "messages", List.of(
-                        Map.of("role", "system", "content", instruction),
-                        Map.of("role", "user", "content", input)
-                ),
-                "response_format", Map.of("type", "json_object"),
-                "max_tokens", 500
-        ));
+        String body;
+        try {
+            body = mapper.writeValueAsString(Map.of(
+                    "model", deployment,
+                    "messages", List.of(
+                            Map.of("role", "system", "content", instruction),
+                            Map.of("role", "user", "content", input)
+                    ),
+                    "response_format", Map.of("type", "json_object"),
+                    "max_tokens", 500
+            ));
+        } catch (IOException ex) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to serialize AI request payload");
+        }
+
         String url = endpoint.replaceAll("/+$", "") + "/chat/completions";
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .header("api-key", key)
                 .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(45))
+                .timeout(Duration.ofSeconds(30))
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() / 100 != 2) {
-            throw new IOException("Azure AI returned HTTP " + response.statusCode());
+
+        Exception lastError = null;
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            try {
+                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                int status = response.statusCode();
+                if (status / 100 == 2) {
+                    return parseContentJson(response.body());
+                }
+                if ((status == 429 || status >= 500) && attempt < MAX_ATTEMPTS) {
+                    backoff(attempt);
+                    continue;
+                }
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "Azure AI returned HTTP " + status);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Azure AI request was interrupted");
+            } catch (IOException ex) {
+                lastError = ex;
+                if (attempt < MAX_ATTEMPTS) {
+                    backoff(attempt);
+                    continue;
+                }
+            }
         }
-        JsonNode result = mapper.readTree(response.body());
+        throw new ApiException(
+                HttpStatus.BAD_GATEWAY,
+                "Azure AI communication failed after retries"
+                        + (lastError != null ? ": " + lastError.getMessage() : "")
+        );
+    }
+
+    private JsonNode parseContentJson(String rawBody) throws IOException {
+        JsonNode result = mapper.readTree(rawBody);
         JsonNode content = result.path("choices").path(0).path("message").path("content");
-        if (!content.isTextual()) {
-            throw new IOException("Azure AI response was missing content");
+        if (!content.isTextual() || content.asText().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Azure AI response was missing JSON content");
         }
-        return mapper.readTree(content.asText());
+        try {
+            return mapper.readTree(content.asText());
+        } catch (IOException ex) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Azure AI returned malformed JSON content");
+        }
+    }
+
+    private void backoff(int attempt) {
+        try {
+            Thread.sleep(250L * attempt);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Azure AI retry wait interrupted");
+        }
     }
 }

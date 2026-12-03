@@ -78,7 +78,8 @@ class PitchArenaIntegrationTest {
 
         long pitchId = objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asLong();
 
-        mockMvc.perform(get("/api/pitches"))
+        mockMvc.perform(get("/api/pitches")
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(pitchId));
@@ -112,7 +113,8 @@ class PitchArenaIntegrationTest {
                 .andExpect(jsonPath("$.status").value("PITCH_REVIEW"));
 
         // 4. Retrieve 5 investors
-        MvcResult investorsRes = mockMvc.perform(get("/api/pitches/{id}/investors", pitchId))
+        MvcResult investorsRes = mockMvc.perform(get("/api/pitches/{id}/investors", pitchId)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(5)))
                 .andReturn();
@@ -260,7 +262,8 @@ class PitchArenaIntegrationTest {
                 .andExpect(jsonPath("$.moderationStatus").value("APPROVED"));
 
         // 10. Scorecard generation before AI assessments -> reports PENDING_AI_ASSESSMENT (never fabricates scores)
-        mockMvc.perform(get("/api/pitches/{id}/scorecard", pitchId))
+        mockMvc.perform(get("/api/pitches/{id}/scorecard", pitchId)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.assessmentStatus").value("PENDING_AI_ASSESSMENT"))
                 .andExpect(jsonPath("$.overallScore").value(nullValue()))
@@ -290,7 +293,8 @@ class PitchArenaIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.overallScore").value(8.30));
 
-        MvcResult scorecardRes = mockMvc.perform(get("/api/pitches/{id}/scorecard", pitchId))
+        MvcResult scorecardRes = mockMvc.perform(get("/api/pitches/{id}/scorecard", pitchId)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.assessmentStatus").value("PARTIAL_AI_ASSESSMENT"))
                 .andExpect(jsonPath("$.overallScore").value(8.30))
@@ -300,11 +304,13 @@ class PitchArenaIntegrationTest {
                 "Private investor feedback must never be exposed in public scorecard");
 
         // 11. Complete history and offers list endpoints
-        mockMvc.perform(get("/api/pitches/{id}/offers", pitchId))
+        mockMvc.perform(get("/api/pitches/{id}/offers", pitchId)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)));
 
-        mockMvc.perform(get("/api/pitches/{id}/history", pitchId))
+        mockMvc.perform(get("/api/pitches/{id}/history", pitchId)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.turns", hasSize(2)))
                 .andExpect(jsonPath("$.offers", hasSize(2)))
@@ -421,7 +427,8 @@ class PitchArenaIntegrationTest {
     }
 
     private long getFirstInvestorId(long pitchId) throws Exception {
-        MvcResult res = mockMvc.perform(get("/api/pitches/{id}/investors", pitchId))
+        MvcResult res = mockMvc.perform(get("/api/pitches/{id}/investors", pitchId)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString()).get(0).get("id").asLong();

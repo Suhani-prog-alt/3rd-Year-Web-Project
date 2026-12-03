@@ -46,10 +46,16 @@ class IntegrationEndpointsTest {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.demoMode").value(false))
                 .andExpect(jsonPath("$.aiEngineConnected").value(false))
                 .andExpect(jsonPath("$.aiEngineMode").value("MOCK_FALLBACK"));
 
-        MvcResult investorsRes = mockMvc.perform(get("/api/investors"))
+        // Protected endpoints enforce X-User-Role when demoMode=false
+        mockMvc.perform(get("/api/investors"))
+                .andExpect(status().isForbidden());
+
+        MvcResult investorsRes = mockMvc.perform(get("/api/investors")
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(5)))
                 .andReturn();
@@ -102,12 +108,14 @@ class IntegrationEndpointsTest {
                         .content("{\"investorId\":" + investor1Id + ",\"question\":\"What is your clinic onboarding time?\"}"))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(get("/api/pitches/{id}/session", pitchId))
+        mockMvc.perform(get("/api/pitches/{id}/session", pitchId)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.session.status").value("NEGOTIATION_ACTIVE"))
                 .andExpect(jsonPath("$.turns", hasSize(1)));
 
-        mockMvc.perform(get("/api/pitches/{id}/turns", pitchId))
+        mockMvc.perform(get("/api/pitches/{id}/turns", pitchId)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
 
@@ -117,7 +125,8 @@ class IntegrationEndpointsTest {
                         .content("{\"participantId\":\"aud-1\",\"vote\":\"INVEST\"}"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/pitches/{id}/audience", pitchId))
+        mockMvc.perform(get("/api/pitches/{id}/audience", pitchId)
+                        .header("X-User-Role", "AUDIENCE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.voteSummary.investCount").value(1))
                 .andExpect(jsonPath("$.feedback", hasSize(0)));
@@ -222,7 +231,8 @@ class IntegrationEndpointsTest {
                 .andExpect(jsonPath("$[0].privateFeedback").value("CONFIDENTIAL_AI_MEMO_1"));
 
         // Public scorecard never leaks privateFeedback
-        MvcResult scorecardRes = mockMvc.perform(get("/api/pitches/{id}/scorecard", pitchId))
+        MvcResult scorecardRes = mockMvc.perform(get("/api/pitches/{id}/scorecard", pitchId)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.assessmentStatus").value("PARTIAL_AI_ASSESSMENT"))
                 .andExpect(jsonPath("$.overallScore").value(8.10))
@@ -249,7 +259,8 @@ class IntegrationEndpointsTest {
         }
 
         MockMultipartFile file = new MockMultipartFile("file", "northstar-deck.pdf", "application/pdf", pdfBytes);
-        mockMvc.perform(multipart("/api/pitches/upload").file(file))
+        mockMvc.perform(multipart("/api/pitches/upload").file(file)
+                        .header("X-User-Role", "FOUNDER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pitchId").isNumber())
                 .andExpect(jsonPath("$.extractedText", containsString("Preventive screening")))
@@ -259,7 +270,8 @@ class IntegrationEndpointsTest {
     @Test
     @DisplayName("Member 3 AI compatibility routes: personas, pdf extract, analyze, question generation, and host assess")
     void shouldSupportMember3AiCompatibilityRoutes() throws Exception {
-        mockMvc.perform(get("/api/member3/personas"))
+        mockMvc.perform(get("/api/member3/personas")
+                        .header("X-User-Role", "AI_ENGINE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(5)));
 
@@ -279,12 +291,14 @@ class IntegrationEndpointsTest {
         }
 
         MockMultipartFile file = new MockMultipartFile("file", "deck.pdf", "application/pdf", pdfBytes);
-        mockMvc.perform(multipart("/api/member3/pdf/extract").file(file))
+        mockMvc.perform(multipart("/api/member3/pdf/extract").file(file)
+                        .header("X-User-Role", "AI_ENGINE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pages").value(1))
                 .andExpect(jsonPath("$.text", containsString("High logistics waste")));
 
         mockMvc.perform(post("/api/member3/pitches/analyze")
+                        .header("X-User-Role", "AI_ENGINE")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"pitch\":\"Problem: Cold chain spoilage\\nSolution: IoT trackers\"}"))
                 .andExpect(status().isOk())

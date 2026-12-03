@@ -17,7 +17,7 @@ public class RoleAuthorizationInterceptor implements HandlerInterceptor {
 
     public static final String ROLE_HEADER = "X-User-Role";
 
-    @Value("${app.security.demo-mode:true}")
+    @Value("${app.security.demo-mode:false}")
     private boolean demoMode;
 
     @Override

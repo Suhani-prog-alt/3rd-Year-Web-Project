@@ -1,5 +1,7 @@
 package com.venturearena.backend.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.venturearena.backend.dto.CounterOfferRequest;
 import com.venturearena.backend.dto.CreateOfferRequest;
 import com.venturearena.backend.dto.OfferResponse;
@@ -16,7 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class OfferService {
@@ -29,6 +33,7 @@ public class OfferService {
     private final OfferValidationService offerValidationService;
     private final ArenaWebSocketService webSocketService;
     private final DtoMapper dtoMapper;
+    private final ObjectMapper objectMapper;
 
     public OfferService(
             PitchRepository pitchRepository,
@@ -38,7 +43,8 @@ public class OfferService {
             OfferHistoryRepository offerHistoryRepository,
             OfferValidationService offerValidationService,
             ArenaWebSocketService webSocketService,
-            DtoMapper dtoMapper) {
+            DtoMapper dtoMapper,
+            ObjectMapper objectMapper) {
         this.pitchRepository = pitchRepository;
         this.investorPersonaRepository = investorPersonaRepository;
         this.sessionRepository = sessionRepository;
@@ -47,6 +53,7 @@ public class OfferService {
         this.offerValidationService = offerValidationService;
         this.webSocketService = webSocketService;
         this.dtoMapper = dtoMapper;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
@@ -277,19 +284,21 @@ public class OfferService {
     }
 
     private String serializeTerms(Offer offer) {
-        return String.format(
-                "{\"investmentAmount\":%s,\"preMoneyValuation\":%s,\"postMoneyValuation\":%s,"
-                        + "\"equityPercentage\":%s,\"royaltyPercentage\":%s,\"royaltyCap\":%s,"
-                        + "\"royaltyDuration\":%s,\"deadline\":\"%s\",\"status\":\"%s\"}",
-                offer.getInvestmentAmount().toPlainString(),
-                offer.getPreMoneyValuation().toPlainString(),
-                offer.getPostMoneyValuation().toPlainString(),
-                offer.getEquityPercentage().toPlainString(),
-                offer.getRoyaltyPercentage() != null ? offer.getRoyaltyPercentage().toPlainString() : "0",
-                offer.getRoyaltyCap() != null ? offer.getRoyaltyCap().toPlainString() : "null",
-                offer.getRoyaltyDuration() != null ? "\"" + offer.getRoyaltyDuration().replace("\"", "\\\"") + "\"" : "null",
-                offer.getDeadline(),
-                offer.getStatus().name()
-        );
+        Map<String, Object> terms = new LinkedHashMap<>();
+        terms.put("investmentAmount", offer.getInvestmentAmount().toPlainString());
+        terms.put("preMoneyValuation", offer.getPreMoneyValuation().toPlainString());
+        terms.put("postMoneyValuation", offer.getPostMoneyValuation().toPlainString());
+        terms.put("equityPercentage", offer.getEquityPercentage().toPlainString());
+        terms.put("royaltyPercentage", offer.getRoyaltyPercentage() != null ? offer.getRoyaltyPercentage().toPlainString() : "0");
+        terms.put("royaltyCap", offer.getRoyaltyCap() != null ? offer.getRoyaltyCap().toPlainString() : null);
+        terms.put("royaltyDuration", offer.getRoyaltyDuration());
+        terms.put("deadline", offer.getDeadline() != null ? offer.getDeadline().toString() : null);
+        terms.put("conditions", offer.getConditions());
+        terms.put("status", offer.getStatus().name());
+        try {
+            return objectMapper.writeValueAsString(terms);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Failed to serialize offer terms", ex);
+        }
     }
 }

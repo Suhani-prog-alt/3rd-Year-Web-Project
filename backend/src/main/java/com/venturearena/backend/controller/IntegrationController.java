@@ -22,7 +22,7 @@ public class IntegrationController {
     private final AiEngineClient aiEngineClient;
     private final com.venturearena.backend.service.RoutingAiEngineClient routingAiEngineClient;
 
-    @Value("${app.security.demo-mode:true}")
+    @Value("${app.security.demo-mode:false}")
     private boolean demoMode;
 
     public IntegrationController(
