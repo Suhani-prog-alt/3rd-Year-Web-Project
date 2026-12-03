@@ -136,4 +136,45 @@ public class PitchService {
         Pitch updated = pitchRepository.save(pitch);
         return dtoMapper.toPitchResponse(updated);
     }
+
+    @Transactional
+    public PitchResponse applyAiExtractedFields(Long pitchId, com.venturearena.backend.dto.AiExtractedFieldsRequest request) {
+        Pitch pitch = pitchRepository.findByIdWithStartup(pitchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pitch not found with id: " + pitchId));
+
+        if (pitch.getStatus() == PitchState.DEAL_ACCEPTED || pitch.getStatus() == PitchState.COMPLETED) {
+            throw new InvalidStateTransitionException("Cannot update extracted fields after deal closure");
+        }
+
+        if (request.problemStatement() != null) {
+            pitch.setProblemStatement(request.problemStatement());
+        }
+        if (request.proposedSolution() != null) {
+            pitch.setProposedSolution(request.proposedSolution());
+        }
+        if (request.marketSize() != null) {
+            pitch.setMarketSize(request.marketSize());
+        }
+        if (request.revenue() != null) {
+            pitch.setRevenue(request.revenue());
+        }
+        if (request.fundingRequirement() != null) {
+            pitch.setFundingRequirement(request.fundingRequirement());
+        }
+        if (request.preMoneyValuation() != null) {
+            pitch.setPreMoneyValuation(request.preMoneyValuation());
+        }
+        if (request.traction() != null) {
+            pitch.setTraction(request.traction());
+        }
+        if (request.teamDetails() != null) {
+            pitch.setTeamDetails(request.teamDetails());
+        }
+
+        if (pitch.getStatus() == PitchState.PITCH_UPLOADED) {
+            pitch.setStatus(PitchState.PITCH_REVIEW);
+        }
+
+        return dtoMapper.toPitchResponse(pitchRepository.save(pitch));
+    }
 }

@@ -90,6 +90,20 @@ public class AudienceService {
     }
 
     @Transactional(readOnly = true)
+    public com.venturearena.backend.dto.AudienceOverviewResponse getAudienceOverview(Long pitchId) {
+        if (!pitchRepository.existsById(pitchId)) {
+            throw new ResourceNotFoundException("Pitch not found with id: " + pitchId);
+        }
+        AudienceVoteSummaryResponse summary = getVoteSummary(pitchId, null, null);
+        java.util.List<AudienceFeedbackResponse> feedbackList = feedbackRepository
+                .findByPitchIdAndModerationStatusOrderByCreatedAtDesc(pitchId, ModerationStatus.APPROVED)
+                .stream()
+                .map(dtoMapper::toAudienceFeedbackResponse)
+                .toList();
+        return new com.venturearena.backend.dto.AudienceOverviewResponse(summary, feedbackList);
+    }
+
+    @Transactional(readOnly = true)
     public AudienceVoteSummaryResponse getVoteSummary(Long pitchId, String lastParticipantId, VoteType lastVote) {
         long total = voteRepository.countByPitchId(pitchId);
         long invest = voteRepository.countByPitchIdAndVote(pitchId, VoteType.INVEST);

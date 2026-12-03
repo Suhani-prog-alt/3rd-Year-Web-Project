@@ -163,4 +163,22 @@ public class DtoMapper {
                 assessment.getWeaknesses()
         );
     }
+
+    public AiAssessmentInternalResponse toInternalAssessmentResponse(InvestorAssessment assessment) {
+        return new AiAssessmentInternalResponse(
+                assessment.getId(),
+                assessment.getInvestor().getId(),
+                assessment.getInvestor().getName(),
+                assessment.getInvestor().getSpecialization(),
+                assessment.getBusinessScore(),
+                assessment.getMarketScore(),
+                assessment.getFinancialScore(),
+                assessment.getTechnologyScore(),
+                assessment.getRiskScore(),
+                assessment.getOverallScore(),
+                assessment.getStrengths(),
+                assessment.getWeaknesses(),
+                assessment.getPrivateFeedback()
+        );
+    }
 }

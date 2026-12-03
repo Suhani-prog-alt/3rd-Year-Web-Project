@@ -1,0 +1,127 @@
+package com.venturearena.backend.service;
+
+import com.venturearena.backend.dto.InvestorAssessmentRequest;
+import com.venturearena.backend.entity.InvestorPersona;
+import com.venturearena.backend.entity.NegotiationTurn;
+import com.venturearena.backend.entity.Pitch;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Primary;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Primary AiEngineClient router.
+ * Uses Member 3's external AI service over HTTP when app.ai.engine-url is configured;
+ * otherwise delegates to MockAiEngineClient without fabricating scores or metrics.
+ */
+@Service
+@Primary
+public class RoutingAiEngineClient implements AiEngineClient {
+
+    private static final Logger log = LoggerFactory.getLogger(RoutingAiEngineClient.class);
+
+    private final MockAiEngineClient mockAiEngineClient;
+    private final String aiEngineUrl;
+    private final RestClient restClient;
+
+    public RoutingAiEngineClient(
+            MockAiEngineClient mockAiEngineClient,
+            @Value("${app.ai.engine-url:}") String aiEngineUrl) {
+        this.mockAiEngineClient = mockAiEngineClient;
+        this.aiEngineUrl = aiEngineUrl != null ? aiEngineUrl.trim().replaceAll("/+$", "") : "";
+        this.restClient = RestClient.builder().build();
+    }
+
+    @Override
+    public Map<String, String> extractStructuredFields(String rawPdfText) {
+        if (!isLiveAiConnected() || rawPdfText == null || rawPdfText.isBlank()) {
+            return mockAiEngineClient.extractStructuredFields(rawPdfText);
+        }
+        try {
+            Map<String, String> response = restClient.post()
+                    .uri(aiEngineUrl + "/extract")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("rawText", rawPdfText))
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return response != null ? response : Map.of();
+        } catch (Exception ex) {
+            log.warn("External AI /extract unavailable ({}); falling back to local parser", ex.getMessage());
+            return mockAiEngineClient.extractStructuredFields(rawPdfText);
+        }
+    }
+
+    @Override
+    public String generateInvestorQuestion(Pitch pitch, InvestorPersona investor, List<NegotiationTurn> history) {
+        if (!isLiveAiConnected()) {
+            return mockAiEngineClient.generateInvestorQuestion(pitch, investor, history);
+        }
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("pitchId", pitch.getId());
+            body.put("startupName", pitch.getStartup() != null ? pitch.getStartup().getStartupName() : null);
+            body.put("problemStatement", pitch.getProblemStatement());
+            body.put("proposedSolution", pitch.getProposedSolution());
+            body.put("fundingRequirement", pitch.getFundingRequirement());
+            body.put("preMoneyValuation", pitch.getPreMoneyValuation());
+            body.put("investorId", investor.getId());
+            body.put("investorName", investor.getName());
+            body.put("specialization", investor.getSpecialization());
+            body.put("personality", investor.getPersonality());
+            body.put("turnCount", history != null ? history.size() : 0);
+
+            Map<String, Object> response = restClient.post()
+                    .uri(aiEngineUrl + "/generate-question")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            if (response != null && response.get("question") != null) {
+                return response.get("question").toString();
+            }
+        } catch (Exception ex) {
+            log.warn("External AI /generate-question unavailable ({}); falling back to template question", ex.getMessage());
+        }
+        return mockAiEngineClient.generateInvestorQuestion(pitch, investor, history);
+    }
+
+    @Override
+    public Optional<InvestorAssessmentRequest> generateAssessment(
+            Pitch pitch, InvestorPersona investor, List<NegotiationTurn> history) {
+        if (!isLiveAiConnected()) {
+            return Optional.empty();
+        }
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("pitchId", pitch.getId());
+            body.put("investorId", investor.getId());
+            body.put("investorName", investor.getName());
+            body.put("turnCount", history != null ? history.size() : 0);
+
+            InvestorAssessmentRequest response = restClient.post()
+                    .uri(aiEngineUrl + "/assess")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(InvestorAssessmentRequest.class);
+            return Optional.ofNullable(response);
+        } catch (Exception ex) {
+            log.warn("External AI /assess unavailable ({}); assessment remains pending", ex.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public boolean isLiveAiConnected() {
+        return !aiEngineUrl.isBlank();
+    }
+}

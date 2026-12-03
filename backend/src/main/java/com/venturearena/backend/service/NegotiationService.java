@@ -87,6 +87,29 @@ public class NegotiationService {
     }
 
     @Transactional(readOnly = true)
+    public List<InvestorPersonaResponse> getAllInvestors() {
+        return loadFiveInvestors().stream()
+                .map(dtoMapper::toInvestorPersonaResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public SessionDetailsResponse getSessionDetails(Long pitchId) {
+        if (!pitchRepository.existsById(pitchId)) {
+            throw new ResourceNotFoundException("Pitch not found with id: " + pitchId);
+        }
+        NegotiationSession session = sessionRepository.findByPitchIdWithDetails(pitchId).orElse(null);
+        List<NegotiationTurnResponse> turns = turnRepository.findByPitchIdOrderByTurnNumberAsc(pitchId)
+                .stream()
+                .map(dtoMapper::toNegotiationTurnResponse)
+                .toList();
+        return new SessionDetailsResponse(
+                session != null ? dtoMapper.toNegotiationSessionResponse(session) : null,
+                turns
+        );
+    }
+
+    @Transactional(readOnly = true)
     public List<InvestorPersonaResponse> getInvestorsForPitch(Long pitchId) {
         if (!pitchRepository.existsById(pitchId)) {
             throw new ResourceNotFoundException("Pitch not found with id: " + pitchId);

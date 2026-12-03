@@ -124,6 +124,59 @@ public class FinancialCalculationService {
         return cumulative.min(royaltyCap).setScale(CURRENCY_SCALE, ROUNDING);
     }
 
+    public com.venturearena.backend.dto.FinancialPreviewResponse previewCalculations(
+            com.venturearena.backend.dto.FinancialPreviewRequest request) {
+        if (request == null) {
+            throw new BusinessValidationException("Financial preview request cannot be null");
+        }
+
+        BigDecimal preMoney = request.preMoneyValuation();
+        BigDecimal postMoney = null;
+        BigDecimal equity = request.equityPercentage();
+        BigDecimal founderOwnership = null;
+
+        if (request.investmentAmount() != null && preMoney != null) {
+            postMoney = calculatePostMoneyValuation(preMoney, request.investmentAmount());
+            equity = calculateEquityPercentage(request.investmentAmount(), postMoney);
+            founderOwnership = calculateFounderOwnership(equity);
+        } else if (request.investmentAmount() != null && equity != null) {
+            preMoney = calculatePreMoneyValuation(request.investmentAmount(), equity);
+            postMoney = calculatePostMoneyValuation(preMoney, request.investmentAmount());
+            founderOwnership = calculateFounderOwnership(equity);
+        } else if (equity != null) {
+            founderOwnership = calculateFounderOwnership(equity);
+        }
+
+        BigDecimal royaltyPayment = null;
+        BigDecimal remainingCap = null;
+        BigDecimal cappedTotal = null;
+
+        if (request.eligibleRevenue() != null && request.royaltyPercentage() != null) {
+            royaltyPayment = calculateRoyaltyPayment(request.eligibleRevenue(), request.royaltyPercentage());
+            if (request.royaltyCap() != null) {
+                BigDecimal previousPaid = request.totalRoyaltyPaidSoFar() != null
+                        ? request.totalRoyaltyPaidSoFar()
+                        : BigDecimal.ZERO;
+                cappedTotal = calculateTotalRoyaltyPayout(
+                        previousPaid, request.eligibleRevenue(), request.royaltyPercentage(), request.royaltyCap());
+                remainingCap = calculateRemainingRoyaltyCap(request.royaltyCap(), cappedTotal);
+            }
+        } else if (request.royaltyCap() != null && request.totalRoyaltyPaidSoFar() != null) {
+            remainingCap = calculateRemainingRoyaltyCap(request.royaltyCap(), request.totalRoyaltyPaidSoFar());
+        }
+
+        return new com.venturearena.backend.dto.FinancialPreviewResponse(
+                request.investmentAmount(),
+                preMoney,
+                postMoney,
+                equity,
+                founderOwnership,
+                royaltyPayment,
+                remainingCap,
+                cappedTotal
+        );
+    }
+
     private void validatePositive(BigDecimal value, String fieldName) {
         if (value == null || value.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessValidationException(fieldName + " must be greater than zero");

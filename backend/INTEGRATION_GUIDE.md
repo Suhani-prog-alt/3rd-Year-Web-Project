@@ -3,7 +3,7 @@
 ## Stack & Running Locally
 - **Java**: 21+ (tested with JDK 24 targeting release 21)
 - **Spring Boot**: 3.4.5
-- **Database**: H2 in PostgreSQL compatibility mode (default) + PostgreSQL profile (`--spring.profiles.active=postgres`)
+- **Database**: Persistent H2 in PostgreSQL mode (`backend/data/venturearena.mv.db`) + PostgreSQL profile (`--spring.profiles.active=postgres`)
 - **PDF Processing**: Apache PDFBox 3.0.4
 - **Real-time**: Spring WebSocket + STOMP (`/ws` with SockJS, `/ws-native` raw WebSocket)
 
@@ -17,12 +17,16 @@ mvn -f backend/pom.xml spring-boot:run
 
 ## Member 2 (React Frontend) Integration Contract
 
-### Base URL & CORS
+### Base URL, Health & CORS
 - REST Base: `http://localhost:8080/api`
+- Health Check: `GET /api/health` -> `{ status, application, demoMode, aiEngineConnected, aiEngineMode }`
 - CORS allowed origins (`app.cors.allowed-origins`): `http://localhost:3000`, `http://localhost:5173`
 - Optional Role Header (`app.security.demo-mode=true` by default): `X-User-Role: FOUNDER | HOST | INVESTOR | AUDIENCE | AI_ENGINE`
 
 ### REST Endpoints
+- **Arena & Finance Preview**
+  - `GET /api/investors` — Retrieve the 5 AI investor personas (`200 OK`)
+  - `POST /api/finance/calculate` — Server-side `BigDecimal` financial calculator preview (`200 OK`)
 - **Pitch Management**
   - `POST /api/pitches` — Create startup + pitch (`201 Created`)
   - `GET /api/pitches` — List all pitches (`200 OK`)
@@ -31,6 +35,8 @@ mvn -f backend/pom.xml spring-boot:run
   - `POST /api/pitches/{id}/upload` — `multipart/form-data` with field `file` (`.pdf`, max 10MB) (`200 OK`)
 - **Negotiation**
   - `POST /api/pitches/{id}/start` — Start negotiation (`200 OK`)
+  - `GET /api/pitches/{id}/session` — Current negotiation session + Q&A turns (`200 OK`)
+  - `GET /api/pitches/{id}/turns` — List negotiation Q&A turns (`200 OK`)
   - `GET /api/pitches/{id}/investors` — Get the 5 arena investor personas (`200 OK`)
   - `POST /api/pitches/{id}/questions` — Submit investor question (`201 Created`)
   - `POST /api/pitches/{id}/answers` — Submit founder answer (`200 OK`)
@@ -42,15 +48,12 @@ mvn -f backend/pom.xml spring-boot:run
   - `POST /api/offers/{id}/counter` — Submit counteroffer (`201 Created`)
   - `POST /api/offers/{id}/accept` — Accept offer (`200 OK`)
   - `POST /api/offers/{id}/reject` — Reject offer (`200 OK`)
-
-### Database Setup
-- **Default Persistent H2 (PostgreSQL mode)**: Automatically creates and persists at `backend/data/venturearena.mv.db` (H2 console at `http://localhost:8080/h2-console`, JDBC URL `jdbc:h2:file:./data/venturearena;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_ON_EXIT=TRUE`, username `sa`, empty password).
-- **PostgreSQL Production Profile**: Run with `--spring.profiles.active=postgres` and initialize using `backend/database/schema-postgresql.sql` and `backend/database/seed-investors.sql` (Hibernate `ddl-auto=update` also creates tables automatically).
 - **Audience**
+  - `GET /api/pitches/{id}/audience` — Current vote summary + approved feedback (`200 OK`)
   - `POST /api/pitches/{id}/audience-votes` — Submit/update vote (`INVEST`, `PASS`, `MAYBE`) (`200 OK`)
   - `POST /api/pitches/{id}/feedback` — Submit audience feedback (`201 Created`)
 - **Scorecard & History**
-  - `GET /api/pitches/{id}/scorecard` — Generate/retrieve scorecard (`200 OK`)
+  - `GET /api/pitches/{id}/scorecard` — Generate/retrieve scorecard (`200 OK`, excludes `privateFeedback`)
   - `GET /api/pitches/{id}/history` — Retrieve complete negotiation & deal history (`200 OK`)
 
 ### WebSocket / STOMP Events
@@ -64,10 +67,25 @@ mvn -f backend/pom.xml spring-boot:run
 
 ## Member 3 (AI Engine) Integration Contract
 
-1. Implement `com.venturearena.backend.service.AiEngineClient` as a `@Primary` `@Service` bean to replace `MockAiEngineClient`:
-   - `extractStructuredFields(String rawPdfText)`
-   - `generateInvestorQuestion(Pitch pitch, InvestorPersona investor, List<NegotiationTurn> history)`
-   - `generateAssessment(Pitch pitch, InvestorPersona investor, List<NegotiationTurn> history)`
-2. Or call `POST /api/pitches/{id}/assessments` with `X-User-Role: AI_ENGINE` to persist investor scores (`businessScore`, `marketScore`, `financialScore`, `technologyScore`, `riskScore`, `overallScore`, `strengths`, `weaknesses`, `privateFeedback`).
-3. `privateFeedback` is persisted in `investor_assessments` and is automatically stripped from public `ScorecardResponse` and WebSocket broadcasts.
-4. Set `AI_API_KEY` via environment variable (`app.ai.api-key=${AI_API_KEY:}`). Never commit keys.
+### Option A: External HTTP Service (Python FastAPI / Node / LLM microservice)
+1. **Pull full pitch context**:
+   - `GET /api/ai/pitches/{id}/context` (`X-User-Role: AI_ENGINE`) -> returns pitch, `extractedText`, session, 5 investors, turns, and offers.
+2. **Push structured fields extracted from PDF**:
+   - `POST /api/ai/pitches/{id}/extracted-fields` (`X-User-Role: AI_ENGINE`)
+   - Body: `{ problemStatement, proposedSolution, marketSize, revenue, fundingRequirement, preMoneyValuation, traction, teamDetails }`
+3. **Submit AI investor question**:
+   - `POST /api/pitches/{id}/questions` (`X-User-Role: AI_ENGINE`) with `{ "investorId": 1, "question": "..." }`
+4. **Submit AI investor assessments**:
+   - Single: `POST /api/pitches/{id}/assessments` (`X-User-Role: AI_ENGINE`)
+   - Batch (all 5 investors): `POST /api/ai/pitches/{id}/assessments/batch` (`X-User-Role: AI_ENGINE`)
+   - Internal read (includes `privateFeedback`): `GET /api/ai/pitches/{id}/assessments` (`X-User-Role: AI_ENGINE | INVESTOR | HOST`)
+5. **Optional outbound call from Backend -> AI Service**:
+   - Set env `AI_ENGINE_BASE_URL=http://localhost:8000` so `RoutingAiEngineClient` automatically invokes `POST /extract`, `POST /generate-question`, and `POST /assess` on your AI service (with automatic safe fallback if unavailable).
+
+### Option B: In-process Java Spring Bean
+- Implement `com.venturearena.backend.service.AiEngineClient` as a `@Primary` `@Service` bean.
+- Set `AI_API_KEY` via environment variable (`app.ai.api-key=${AI_API_KEY:}`). Never commit keys.
+
+### Database Setup
+- **Default Persistent H2 (PostgreSQL mode)**: Automatically creates and persists at `backend/data/venturearena.mv.db` (H2 console at `http://localhost:8080/h2-console`, JDBC URL `jdbc:h2:file:D:/My_Documents/Projects/3rd-Year-Web-Project/backend/data/venturearena;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_ON_EXIT=TRUE`, username `sa`, empty password).
+- **PostgreSQL Production Profile**: Run with `--spring.profiles.active=postgres` and initialize using `backend/database/schema-postgresql.sql` and `backend/database/seed-investors.sql`.

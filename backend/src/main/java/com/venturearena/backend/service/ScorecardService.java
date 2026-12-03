@@ -105,6 +105,53 @@ public class ScorecardService {
     }
 
     @Transactional
+    public List<InvestorAssessmentResponse> saveBatchAssessments(
+            Long pitchId, List<InvestorAssessmentRequest> requests) {
+        return requests.stream()
+                .map(req -> saveAssessment(pitchId, req))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AiAssessmentInternalResponse> getInternalAssessments(Long pitchId) {
+        if (!pitchRepository.existsById(pitchId)) {
+            throw new ResourceNotFoundException("Pitch not found with id: " + pitchId);
+        }
+        return assessmentRepository.findByPitchIdWithInvestor(pitchId).stream()
+                .map(dtoMapper::toInternalAssessmentResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AiPitchContextResponse getAiPitchContext(Long pitchId) {
+        Pitch pitch = pitchRepository.findByIdWithStartup(pitchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pitch not found with id: " + pitchId));
+
+        NegotiationSession session = sessionRepository.findByPitchIdWithDetails(pitchId).orElse(null);
+        List<NegotiationTurn> turns = turnRepository.findByPitchIdOrderByTurnNumberAsc(pitchId);
+        List<Offer> offers = offerRepository.findByPitchIdOrderByCreatedAtAsc(pitchId);
+        List<OfferHistory> allHistory = offerHistoryRepository.findByPitchIdOrderByCreatedAtAsc(pitchId);
+        Map<Long, List<OfferHistory>> historyByOfferId = allHistory.stream()
+                .collect(Collectors.groupingBy(h -> h.getOffer().getId()));
+
+        List<InvestorPersonaResponse> investors = investorPersonaRepository
+                .findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.ASC, "id"))
+                .stream()
+                .map(dtoMapper::toInvestorPersonaResponse)
+                .toList();
+
+        return new AiPitchContextResponse(
+                dtoMapper.toPitchResponse(pitch),
+                session != null ? dtoMapper.toNegotiationSessionResponse(session) : null,
+                investors,
+                turns.stream().map(dtoMapper::toNegotiationTurnResponse).toList(),
+                offers.stream()
+                        .map(o -> dtoMapper.toOfferResponse(o, historyByOfferId.getOrDefault(o.getId(), List.of())))
+                        .toList()
+        );
+    }
+
+    @Transactional
     public ScorecardResponse generateOrRetrieveScorecard(Long pitchId) {
         Pitch pitch = pitchRepository.findByIdWithStartup(pitchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pitch not found with id: " + pitchId));

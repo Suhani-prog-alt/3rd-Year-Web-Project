@@ -27,6 +27,18 @@ public class NegotiationController {
         return ResponseEntity.ok(negotiationService.startNegotiation(id));
     }
 
+    @GetMapping("/{id}/session")
+    @RequireRole({UserRole.FOUNDER, UserRole.HOST, UserRole.INVESTOR, UserRole.AUDIENCE, UserRole.AI_ENGINE})
+    public ResponseEntity<SessionDetailsResponse> getSessionDetails(@PathVariable Long id) {
+        return ResponseEntity.ok(negotiationService.getSessionDetails(id));
+    }
+
+    @GetMapping("/{id}/turns")
+    @RequireRole({UserRole.FOUNDER, UserRole.HOST, UserRole.INVESTOR, UserRole.AUDIENCE, UserRole.AI_ENGINE})
+    public ResponseEntity<List<NegotiationTurnResponse>> getTurns(@PathVariable Long id) {
+        return ResponseEntity.ok(negotiationService.getSessionDetails(id).turns());
+    }
+
     @GetMapping("/{id}/investors")
     @RequireRole({UserRole.FOUNDER, UserRole.HOST, UserRole.INVESTOR, UserRole.AUDIENCE, UserRole.AI_ENGINE})
     public ResponseEntity<List<InvestorPersonaResponse>> getInvestors(@PathVariable Long id) {

@@ -22,6 +22,13 @@ public class AudienceController {
         this.audienceService = audienceService;
     }
 
+    @GetMapping("/{id}/audience")
+    @RequireRole({UserRole.FOUNDER, UserRole.HOST, UserRole.INVESTOR, UserRole.AUDIENCE, UserRole.AI_ENGINE})
+    public ResponseEntity<com.venturearena.backend.dto.AudienceOverviewResponse> getAudienceOverview(
+            @PathVariable Long id) {
+        return ResponseEntity.ok(audienceService.getAudienceOverview(id));
+    }
+
     @PostMapping("/{id}/audience-votes")
     @RequireRole({UserRole.AUDIENCE, UserRole.HOST})
     public ResponseEntity<AudienceVoteSummaryResponse> submitVote(
