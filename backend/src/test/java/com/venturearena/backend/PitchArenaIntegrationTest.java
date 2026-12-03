@@ -78,6 +78,11 @@ class PitchArenaIntegrationTest {
 
         long pitchId = objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asLong();
 
+        mockMvc.perform(get("/api/pitches"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(pitchId));
+
         // 2. Upload PDF and extract text using PDFBox
         byte[] pdfBytes = createSamplePdfBytes("FinPulse AI Pitch Deck\nProblem: Cashflow gap in MSMEs\nTraction: 120 active clients");
         MockMultipartFile pdfFile = new MockMultipartFile(
@@ -294,7 +299,11 @@ class PitchArenaIntegrationTest {
         assertFalse(scorecardRes.getResponse().getContentAsString().contains("TOP_SECRET_INVESTOR_NOTE"),
                 "Private investor feedback must never be exposed in public scorecard");
 
-        // 11. Complete history endpoint
+        // 11. Complete history and offers list endpoints
+        mockMvc.perform(get("/api/pitches/{id}/offers", pitchId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
+
         mockMvc.perform(get("/api/pitches/{id}/history", pitchId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.turns", hasSize(2)))

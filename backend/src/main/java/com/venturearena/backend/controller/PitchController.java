@@ -33,6 +33,12 @@ public class PitchController {
         return ResponseEntity.status(HttpStatus.CREATED).body(pitchService.createPitch(request));
     }
 
+    @GetMapping
+    @RequireRole({UserRole.FOUNDER, UserRole.HOST, UserRole.INVESTOR, UserRole.AUDIENCE, UserRole.AI_ENGINE})
+    public ResponseEntity<java.util.List<PitchResponse>> listPitches() {
+        return ResponseEntity.ok(pitchService.listPitches());
+    }
+
     @GetMapping("/{id}")
     @RequireRole({UserRole.FOUNDER, UserRole.HOST, UserRole.INVESTOR, UserRole.AUDIENCE, UserRole.AI_ENGINE})
     public ResponseEntity<PitchResponse> getPitch(@PathVariable Long id) {

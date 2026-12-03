@@ -21,6 +21,12 @@ public class OfferController {
         this.offerService = offerService;
     }
 
+    @GetMapping("/pitches/{id}/offers")
+    @RequireRole({UserRole.FOUNDER, UserRole.HOST, UserRole.INVESTOR, UserRole.AUDIENCE, UserRole.AI_ENGINE})
+    public ResponseEntity<java.util.List<OfferResponse>> getOffersForPitch(@PathVariable Long id) {
+        return ResponseEntity.ok(offerService.getOffersForPitch(id));
+    }
+
     @PostMapping("/pitches/{id}/offers")
     @RequireRole({UserRole.INVESTOR, UserRole.AI_ENGINE, UserRole.HOST})
     public ResponseEntity<OfferResponse> createOffer(

@@ -64,6 +64,13 @@ public class PitchService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.List<PitchResponse> listPitches() {
+        return pitchRepository.findAllWithStartup().stream()
+                .map(dtoMapper::toPitchResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public PitchResponse getPitch(Long pitchId) {
         Pitch pitch = pitchRepository.findByIdWithStartup(pitchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pitch not found with id: " + pitchId));

@@ -13,4 +13,7 @@ public interface PitchRepository extends JpaRepository<Pitch, Long> {
 
     @Query("SELECT p FROM Pitch p JOIN FETCH p.startup WHERE p.id = :id")
     Optional<Pitch> findByIdWithStartup(@Param("id") Long id);
+
+    @Query("SELECT p FROM Pitch p JOIN FETCH p.startup ORDER BY p.createdAt DESC")
+    java.util.List<Pitch> findAllWithStartup();
 }
