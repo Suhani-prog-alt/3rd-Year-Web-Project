@@ -18,7 +18,6 @@ Do not commit the key. Build with JDK 25 using `./mvnw.cmd clean verify` in Powe
 - `GET /api/member3/personas` lists five investor personas.
 - `POST /api/member3/pitches/analyze` accepts `{"pitch":"..."}` and returns JSON with startup fields.
 - `POST /api/member3/pitches/{pitchId}/investors/{personaId}/question` accepts `{"pitch":"...","conversation":"..."}`. It returns a question and broadcasts it on `/topic/pitches/{pitchId}/questions`.
-- `POST /api/member3/pitches/{pitchId}/investors/{personaId}/assessment` accepts the same body and returns an assessment to the caller.
 - STOMP connects at `/ws`.
 
-The team lead can move these operations into the final pitch controller and save pitch text, questions and assessments through the shared data model. The assessment route needs role-based access before public deployment. The frontend should subscribe to the question topic after it has a pitch ID.
+The AI service has an `assess` method for private assessments. The team lead should call it from an authenticated host/admin flow and persist the result through the shared data model. The team lead can move the public operations into the final pitch controller and save pitch text and questions. The frontend should subscribe to the question topic after it has a pitch ID.

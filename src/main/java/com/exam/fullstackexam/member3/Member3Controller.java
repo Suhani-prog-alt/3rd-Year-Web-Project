@@ -47,14 +47,6 @@ public class Member3Controller {
         return ai.analyze(request.pitch());
     }
 
-    @PostMapping("/pitches/{pitchId}/investors/{personaId}/assessment")
-    public JsonNode assessment(@PathVariable long pitchId, @PathVariable String personaId,
-            @RequestBody AiQuestionRequest request) throws IOException, InterruptedException {
-        requirePitch(request);
-        return ai.assess(personas.get(personaId), request.pitch(),
-            request.conversation() == null ? "" : request.conversation());
-    }
-
     @PostMapping("/pitches/{pitchId}/investors/{personaId}/question")
     public Map<String, String> question(@PathVariable long pitchId, @PathVariable String personaId,
             @RequestBody AiQuestionRequest request) throws IOException, InterruptedException {
