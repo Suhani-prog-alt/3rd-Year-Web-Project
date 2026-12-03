@@ -27,6 +27,8 @@ A responsive React frontend for an educational AI investor negotiation simulatio
 ```bash
 npm install
 npm run dev
+mvn -f backend/pom.xml spring-boot:run                                  
+            
 ```
 
 Open the URL printed by Vite (normally http://localhost:5173).
